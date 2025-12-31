@@ -1,0 +1,113 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { DB } from "./db.js";
+import type { RequestContext } from "./context.js";
+
+export function createTools(db: DB) {
+  const project_list = (ctx: RequestContext) => {
+    return db.prepare(`SELECT id, name, createdAt FROM projects WHERE orgId = ? ORDER BY createdAt DESC`)
+      .all(ctx.orgId);
+  };
+
+  const project_create = (ctx: RequestContext, input: unknown) => {
+    const schema = z.object({
+      name: z.string().min(1),
+      description: z.string().optional()
+    });
+    const { name, description } = schema.parse(input);
+    const id = randomUUID();
+    db.prepare(`INSERT INTO projects (id, orgId, name, description) VALUES (?, ?, ?, ?)`)
+      .run(id, ctx.orgId, name, description ?? null);
+    return { id, name };
+  };
+
+  const memory_store = (ctx: RequestContext, input: unknown) => {
+    const schema = z.object({
+      type: z.string().min(1),
+      content: z.string().min(1),
+      tags: z.array(z.string()).optional().default([])
+    });
+    const { type, content, tags } = schema.parse(input);
+    const id = randomUUID();
+    db.prepare(`INSERT INTO memories (id, orgId, projectId, userId, type, content, tags) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, ctx.orgId, ctx.projectId, ctx.userId, type, content, JSON.stringify(tags));
+    return { id };
+  };
+
+  const memory_search = (ctx: RequestContext, input: unknown) => {
+    const schema = z.object({
+      query: z.string().min(1),
+      type: z.string().optional(),
+      limit: z.number().int().min(1).max(50).optional().default(10)
+    });
+    const { query, type, limit } = schema.parse(input);
+
+    let sql = `
+      SELECT id, type, content, tags, createdAt
+      FROM memories
+      WHERE orgId = ? AND projectId = ?
+        AND (content LIKE ? OR type LIKE ?)
+    `;
+    const params: any[] = [ctx.orgId, ctx.projectId, `%${query}%`, `%${query}%`];
+
+    if (type) {
+      sql += ` AND type = ?`;
+      params.push(type);
+    }
+
+    sql += ` ORDER BY createdAt DESC LIMIT ?`;
+    params.push(limit);
+
+    return db.prepare(sql).all(...params);
+  };
+
+  const memory_recent = (ctx: RequestContext, input: unknown) => {
+    const schema = z.object({
+      limit: z.number().int().min(1).max(50).optional().default(10)
+    });
+    const { limit } = schema.parse(input);
+    return db.prepare(`
+      SELECT id, type, content, tags, createdAt
+      FROM memories
+      WHERE orgId = ? AND projectId = ?
+      ORDER BY createdAt DESC
+      LIMIT ?
+    `).all(ctx.orgId, ctx.projectId, limit);
+  };
+
+  const audit_log = (ctx: RequestContext, input: unknown) => {
+    const schema = z.object({
+      action: z.string().min(1),
+      meta: z.record(z.any()).optional().default({})
+    });
+    const { action, meta } = schema.parse(input);
+    const id = randomUUID();
+    db.prepare(`INSERT INTO audit (id, orgId, projectId, userId, action, metaJson) VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(id, ctx.orgId, ctx.projectId, ctx.userId, action, JSON.stringify(meta));
+    return { id };
+  };
+
+  const audit_list = (ctx: RequestContext, input: unknown) => {
+    const schema = z.object({
+      limit: z.number().int().min(1).max(200).optional().default(50)
+    });
+    const { limit } = schema.parse(input);
+    return db.prepare(`
+      SELECT id, action, metaJson, userId, createdAt
+      FROM audit
+      WHERE orgId = ? AND projectId = ?
+      ORDER BY createdAt DESC
+      LIMIT ?
+    `).all(ctx.orgId, ctx.projectId, limit);
+  };
+
+  return {
+    project_list,
+    project_create,
+    memory_store,
+    memory_search,
+    memory_recent,
+    audit_log,
+    audit_list
+  };
+}
