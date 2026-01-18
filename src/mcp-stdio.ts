@@ -7,6 +7,7 @@
  * - memory_store: Store a memory (decision, context, note, etc.)
  * - memory_search: Search memories by query
  * - memory_recent: Get recent memories
+ * - memory_stats: Get memory statistics
  * - project_list: List all projects
  * - audit_log: Log an audit event
  *
@@ -116,6 +117,14 @@ const TOOL_DEFINITIONS = [
     }
   },
   {
+    name: "memory_stats",
+    description: "Get memory statistics - total entries and breakdown by type",
+    inputSchema: {
+      type: "object",
+      properties: {}
+    }
+  },
+  {
     name: "project_list",
     description: "List all projects",
     inputSchema: {
@@ -188,6 +197,9 @@ function handleRequest(request: McpRequest): McpResponse {
             break;
           case "memory_recent":
             result = tools.memory_recent(DEFAULT_CTX, toolArgs);
+            break;
+          case "memory_stats":
+            result = tools.memory_stats(DEFAULT_CTX);
             break;
           case "project_list":
             result = tools.project_list(DEFAULT_CTX);

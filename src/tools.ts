@@ -101,12 +101,34 @@ export function createTools(db: DB) {
     `).all(ctx.orgId, ctx.projectId, limit);
   };
 
+  const memory_stats = (ctx: RequestContext) => {
+    const byType = db.prepare(`
+      SELECT type, COUNT(*) as count, MAX(createdAt) as last_entry
+      FROM memories
+      WHERE orgId = ? AND projectId = ?
+      GROUP BY type
+      ORDER BY count DESC
+    `).all(ctx.orgId, ctx.projectId) as { type: string; count: number; last_entry: string }[];
+
+    const totalResult = db.prepare(`
+      SELECT COUNT(*) as total
+      FROM memories
+      WHERE orgId = ? AND projectId = ?
+    `).get(ctx.orgId, ctx.projectId) as { total: number };
+
+    return {
+      total: totalResult.total,
+      by_type: byType
+    };
+  };
+
   return {
     project_list,
     project_create,
     memory_store,
     memory_search,
     memory_recent,
+    memory_stats,
     audit_log,
     audit_list
   };

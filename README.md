@@ -36,6 +36,7 @@ npm run start:stdio
 | POST | /api/memory/store | Store a memory |
 | POST | /api/memory/search | Search memories |
 | GET | /api/memory/recent | Get recent memories |
+| GET | /api/memory/stats | Get memory statistics |
 | POST | /api/audit/log | Log audit event |
 | GET | /api/audit | List audit events |
 
@@ -78,6 +79,7 @@ After connecting, Claude Desktop can use:
 | `memory_store` | Store a memory (type, content, tags) |
 | `memory_search` | Search memories by query |
 | `memory_recent` | Get recent memories |
+| `memory_stats` | Get memory statistics |
 | `project_list` | List all projects |
 | `audit_log` | Log an audit event |
 
@@ -107,6 +109,23 @@ For Claude Code, add to your `.claude/settings.json`:
   }
 }
 ```
+
+## OpenAI / Codex Integration
+
+For OpenAI Function Calling or Codex, use the tool definitions from `openai-tools.json`:
+
+```javascript
+const tools = require('./openai-tools.json').tools;
+
+const response = await openai.chat.completions.create({
+  model: "gpt-4",
+  messages: [...],
+  tools: tools,
+  tool_choice: "auto"
+});
+```
+
+Then execute the tool calls against the HTTP API.
 
 ## Environment Variables
 

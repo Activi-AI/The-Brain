@@ -79,6 +79,16 @@ app.get("/api/memory/recent", (req, res) => {
   }
 });
 
+app.get("/api/memory/stats", (req, res) => {
+  try {
+    const ctx = getCtx(req);
+    const out = tools.memory_stats(ctx);
+    res.json(out);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Audit
 app.post("/api/audit/log", (req, res) => {
   try {
